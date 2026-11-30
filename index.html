@@ -3,7 +3,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#075e54">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,34 +13,38 @@
 </head>
 <body>
   <header class="topo">
-    <div class="avatar">♥</div>
-    <div class="titulo">
+    <div class="avatar">❤️</div>
+    <div>
       <strong>A Memória da Mamãe</strong>
-      <small id="status">Sua companheira de lembranças</small>
+      <small id="status">Estou aqui com você ❤️</small>
     </div>
-    <button class="menu" id="limpar" title="Limpar conversa">⋮</button>
   </header>
 
-  <main id="conversa" class="conversa">
-    <div class="data">Hoje</div>
-    <div class="mensagem recebida">
-      Olá, mamãe! ❤️<br>
-      Estou aqui para ajudar você a lembrar das coisas.
-      <br><br>
-      Pode conversar comigo ou tocar no microfone.
-      <span class="hora">Agora</span>
-    </div>
+  <main id="inicio" class="inicio">
+    <div class="coracao">❤️</div>
+    <h1>Oiiii, mamãe!</h1>
+    <p>Conversa comigo?</p>
+
+    <button id="botaoVoz" class="botao-voz" aria-label="Segure para falar">
+      <span>🎙️</span>
+    </button>
+
+    <strong id="instrucao">SEGURE PARA FALAR</strong>
+    <small id="dica">Solte quando terminar de falar</small>
   </main>
 
-  <div class="atalhos">
-    <button data-text="Preciso lembrar de uma tarefa">Lembrar tarefa</button>
-    <button data-text="O que tenho para fazer?">Minhas tarefas</button>
-  </div>
+  <section class="painel-conversa">
+    <div id="conversa" class="conversa">
+      <div class="mensagem recebida">
+        Oiiiiiiii, mamãe! ❤️
+        <br>Estou aqui para conversar e ajudar você a lembrar das coisas.
+      </div>
+    </div>
+  </section>
 
-  <footer class="entrada">
-    <input id="texto" type="text" placeholder="Digite uma mensagem..." autocomplete="off">
-    <button id="microfone" class="mic" title="Falar">🎙️</button>
-    <button id="enviar" class="enviar" title="Enviar">➤</button>
+  <footer>
+    <button id="verTarefas">📋 Meus lembretes</button>
+    <button id="voltarInicio">🏠 Início</button>
   </footer>
 
   <script src="app.js"></script>
