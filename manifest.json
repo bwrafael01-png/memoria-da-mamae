@@ -1,0 +1,12 @@
+
+{
+  "name": "A Memória da Mamãe",
+  "short_name": "Memória Mamãe",
+  "description": "Uma companheira para conversas e lembretes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e5ddd5",
+  "theme_color": "#075e54",
+  "lang": "pt-BR"
+}
