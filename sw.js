@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "memoria-mamae-v1";
+const CACHE = "memoria-mamae-v2";
 
 const ARQUIVOS = [
   "./",
@@ -11,7 +11,7 @@ const ARQUIVOS = [
 
 self.addEventListener("install", evento => {
   evento.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ARQUIVOS))
+    caches.open(CACHE).then(cache => cache.addAll(ARQUIVOS))
   );
   self.skipWaiting();
 });
@@ -20,8 +20,7 @@ self.addEventListener("activate", evento => {
   evento.waitUntil(
     caches.keys().then(chaves =>
       Promise.all(
-        chaves
-          .filter(chave => chave !== CACHE_NAME)
+        chaves.filter(chave => chave !== CACHE)
           .map(chave => caches.delete(chave))
       )
     )
