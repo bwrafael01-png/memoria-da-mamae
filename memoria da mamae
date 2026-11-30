@@ -1,0 +1,48 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#075e54">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>A Memória da Mamãe</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="avatar">♥</div>
+    <div class="titulo">
+      <strong>A Memória da Mamãe</strong>
+      <small id="status">Sua companheira de lembranças</small>
+    </div>
+    <button class="menu" id="limpar" title="Limpar conversa">⋮</button>
+  </header>
+
+  <main id="conversa" class="conversa">
+    <div class="data">Hoje</div>
+    <div class="mensagem recebida">
+      Olá, mamãe! ❤️<br>
+      Estou aqui para ajudar você a lembrar das coisas.
+      <br><br>
+      Pode conversar comigo ou tocar no microfone.
+      <span class="hora">Agora</span>
+    </div>
+  </main>
+
+  <div class="atalhos">
+    <button data-text="Preciso lembrar de uma tarefa">Lembrar tarefa</button>
+    <button data-text="O que tenho para fazer?">Minhas tarefas</button>
+  </div>
+
+  <footer class="entrada">
+    <input id="texto" type="text" placeholder="Digite uma mensagem..." autocomplete="off">
+    <button id="microfone" class="mic" title="Falar">🎙️</button>
+    <button id="enviar" class="enviar" title="Enviar">➤</button>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
