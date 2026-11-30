@@ -1,337 +1,320 @@
 
 const conversa = document.getElementById("conversa");
-const campo = document.getElementById("texto");
-const botaoEnviar = document.getElementById("enviar");
-const botaoMic = document.getElementById("microfone");
+const botaoVoz = document.getElementById("botaoVoz");
 const statusEl = document.getElementById("status");
+const instrucao = document.getElementById("instrucao");
+const dica = document.getElementById("dica");
 
 let tarefaPendente = null;
 let tarefas = JSON.parse(localStorage.getItem("mam_tarefas") || "[]");
-let temporizadores = [];
+let reconhecimento = null;
+let ouvindo = false;
+let temporizador = null;
 
-function horaAtual() {
-  return new Date().toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-}
-
-function salvarTarefas() {
+function salvar() {
   localStorage.setItem("mam_tarefas", JSON.stringify(tarefas));
 }
 
-function adicionarMensagem(texto, tipo) {
-  const msg = document.createElement("div");
-  msg.className = "mensagem " + tipo;
-  msg.appendChild(document.createTextNode(texto));
-
-  const hora = document.createElement("span");
-  hora.className = "hora";
-  hora.textContent = horaAtual();
-  msg.appendChild(hora);
-
-  conversa.appendChild(msg);
+function mensagem(texto, tipo) {
+  const elemento = document.createElement("div");
+  elemento.className = "mensagem " + tipo;
+  elemento.textContent = texto;
+  conversa.appendChild(elemento);
   conversa.scrollTop = conversa.scrollHeight;
+}
+
+function bip() {
+  try {
+    const audio = new (window.AudioContext || window.webkitAudioContext)();
+    const oscilador = audio.createOscillator();
+    const volume = audio.createGain();
+
+    oscilador.connect(volume);
+    volume.connect(audio.destination);
+    oscilador.frequency.value = 880;
+    volume.gain.value = 0.12;
+
+    oscilador.start();
+    oscilador.stop(audio.currentTime + 0.12);
+    oscilador.onended = () => audio.close();
+  } catch (e) {}
 }
 
 function falar(texto) {
   if (!("speechSynthesis" in window)) return;
 
-  window.speechSynthesis.cancel();
+  speechSynthesis.cancel();
 
-  const fala = new SpeechSynthesisUtterance(texto);
-  fala.lang = "pt-BR";
-  fala.rate = 0.95;
-  fala.pitch = 1;
-  window.speechSynthesis.speak(fala);
+  const voz = new SpeechSynthesisUtterance(texto);
+  voz.lang = "pt-BR";
+  voz.rate = 0.92;
+  voz.pitch = 1.08;
+
+  speechSynthesis.speak(voz);
 }
 
 function responder(texto) {
-  adicionarMensagem(texto, "recebida");
+  mensagem(texto, "recebida");
   falar(texto);
 }
 
 function normalizar(texto) {
-  return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return texto.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
-function mostrarTarefas() {
-  const pendentes = tarefas.filter(t => !t.concluida);
-
-  if (!pendentes.length) {
-    responder("Você não tem lembretes pendentes no momento. ❤️");
-    return;
-  }
-
-  const lista = pendentes.map((t, i) => {
-    return `${i + 1}. ${t.nome} — ${new Date(t.quando).toLocaleString("pt-BR")}`;
-  }).join("\n");
-
-  responder("Estas são suas tarefas pendentes:\n" + lista);
-}
-
-function agendarTarefa(nome, minutos) {
-  const quando = Date.now() + minutos * 60000;
-
+function agendar(nome, minutos) {
   const tarefa = {
     id: Date.now() + Math.random(),
     nome,
-    quando,
+    quando: Date.now() + minutos * 60000,
     concluida: false,
     avisada: false
   };
 
   tarefas.push(tarefa);
-  salvarTarefas();
+  salvar();
 
-  responder(`Combinado! ❤️ Vou lembrar você de ${nome} daqui a ${minutos} minutos.`);
+  responder(`Combinado, mamãe! ❤️ Vou lembrar você daqui a ${minutos} minutos.`);
 
   programarAviso(tarefa);
 }
 
 function programarAviso(tarefa) {
-  const atraso = tarefa.quando - Date.now();
+  const tempo = tarefa.quando - Date.now();
 
-  if (atraso <= 0 || tarefa.concluida || tarefa.avisada) return;
+  if (tempo <= 0 || tarefa.concluida || tarefa.avisada) return;
 
-  const timer = setTimeout(() => {
+  clearTimeout(temporizador);
+
+  temporizador = setTimeout(() => {
     tarefa.avisada = true;
-    salvarTarefas();
+    salvar();
 
-    const mensagem = `Mamãe, está na hora de lembrar: ${tarefa.nome}. Deu tudo certo?`;
-    responder(mensagem);
+    const texto = `Oiiiiiiii, mamãe! ❤️ Está na hora de lembrar: ${tarefa.nome}. Deu tudo certo?`;
+
+    responder(texto);
 
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification("A Memória da Mamãe ❤️", {
-        body: `Está na hora de: ${tarefa.nome}`
+      new Notification("Oiiiiiiii, mamãe! ❤️", {
+        body: `Está na hora: ${tarefa.nome}`
       });
     }
 
     tarefaPendente = {
       tipo: "confirmacao",
-      tarefaId: tarefa.id
+      id: tarefa.id
     };
-  }, atraso);
-
-  temporizadores.push(timer);
+  }, tempo);
 }
 
-function restaurarAvisos() {
-  tarefas.forEach(tarefa => {
-    if (!tarefa.concluida && !tarefa.avisada) {
-      if (tarefa.quando <= Date.now()) {
-        tarefa.avisada = true;
-        salvarTarefas();
-        responder(`Mamãe, você tinha um lembrete: ${tarefa.nome}. Deu tudo certo?`);
-        tarefaPendente = {
-          tipo: "confirmacao",
-          tarefaId: tarefa.id
-        };
-      } else {
-        programarAviso(tarefa);
-      }
-    }
-  });
+function listarTarefas() {
+  const pendentes = tarefas.filter(t => !t.concluida);
+
+  if (!pendentes.length) {
+    responder("Você não tem lembretes pendentes, mamãe! ❤️");
+    return;
+  }
+
+  const lista = pendentes.map(t => {
+    return `${t.nome} — ${new Date(t.quando).toLocaleString("pt-BR")}`;
+  }).join("\n");
+
+  responder("Estes são seus lembretes:\n" + lista);
 }
 
-function processarMensagem(textoOriginal) {
-  const texto = textoOriginal.trim();
+function processar(texto) {
+  texto = texto.trim();
   if (!texto) return;
 
-  adicionarMensagem(texto, "enviada");
+  mensagem(texto, "enviada");
 
   const t = normalizar(texto);
 
-  // Resposta sobre uma tarefa que acabou de ser lembrada
-  if (tarefaPendente && tarefaPendente.tipo === "confirmacao") {
-    const tarefa = tarefas.find(x => x.id === tarefaPendente.tarefaId);
+  if (tarefaPendente?.tipo === "confirmacao") {
+    const tarefa = tarefas.find(x => x.id === tarefaPendente.id);
 
-    if (t.includes("sim") || t.includes("deu certo") || t.includes("consegui") || t.includes("feito")) {
-      if (tarefa) {
-        tarefa.concluida = true;
-        salvarTarefas();
-      }
+    if (/sim|deu certo|consegui|feito|pronto/.test(t)) {
+      if (tarefa) tarefa.concluida = true;
+      salvar();
       tarefaPendente = null;
-      responder("Que bom, mamãe! ❤️ Marquei essa tarefa como concluída.");
+      responder("Que bom, mamãe! ❤️ Marquei seu lembrete como concluído.");
       return;
     }
 
-    if (t.includes("nao") || t.includes("ainda nao") || t.includes("depois")) {
-      tarefaPendente = null;
-      responder("Tudo bem! Você quer que eu lembre novamente daqui a 20 minutos?");
-      tarefaPendente = {
-        tipo: "repetir",
-        tarefaId: tarefa ? tarefa.id : null
-      };
+    if (/nao|ainda nao|depois/.test(t)) {
+      tarefaPendente = { tipo: "repetir", id: tarefa?.id };
+      responder("Tudo bem, mamãe! Quer que eu lembre novamente em 20 minutos?");
       return;
     }
   }
 
-  // A pessoa quer repetir um lembrete
-  if (tarefaPendente && tarefaPendente.tipo === "repetir") {
-    if (t.includes("sim") || t.includes("quero") || t.includes("pode")) {
-      const tarefa = tarefas.find(x => x.id === tarefaPendente.tarefaId);
+  if (tarefaPendente?.tipo === "repetir") {
+    if (/sim|quero|pode/.test(t)) {
+      const tarefa = tarefas.find(x => x.id === tarefaPendente.id);
       tarefaPendente = null;
-      if (tarefa) agendarTarefa(tarefa.nome, 20);
-      else responder("Claro! Me diga qual tarefa você quer lembrar.");
+
+      if (tarefa) agendar(tarefa.nome, 20);
       return;
     }
 
-    if (t.includes("nao") || t.includes("não")) {
+    if (/nao|não/.test(t)) {
       tarefaPendente = null;
-      responder("Tudo bem, mamãe. Quando precisar, é só me chamar.");
+      responder("Tudo bem, mamãe! ❤️");
       return;
     }
   }
 
-  // A pessoa está dizendo quando quer ser lembrada
-  if (tarefaPendente && tarefaPendente.tipo === "horario") {
+  if (tarefaPendente?.tipo === "horario") {
     let minutos = null;
 
-    if (t.includes("agora") || t.includes("ja") || t.includes("já")) {
+    if (t.includes("agora")) {
       minutos = 20;
     } else {
       const numero = t.match(/(\d+)\s*(minuto|minutos|hora|horas)/);
+
       if (numero) {
         minutos = Number(numero[1]);
         if (numero[2].startsWith("hora")) minutos *= 60;
+      } else if (t.includes("amanha")) {
+        minutos = 1440;
       }
     }
 
     if (minutos && minutos > 0) {
       const nome = tarefaPendente.nome;
       tarefaPendente = null;
-      agendarTarefa(nome, minutos);
+      agendar(nome, minutos);
       return;
     }
 
-    if (t.includes("amanha") || t.includes("amanhã")) {
-      const nome = tarefaPendente.nome;
-      tarefaPendente = null;
-      agendarTarefa(nome, 24 * 60);
-      return;
-    }
-
-    responder("Pode me dizer um horário? Por exemplo: agora, daqui a 10 minutos ou daqui a 1 hora.");
+    responder("Me diga quando quer que eu lembre, por exemplo: daqui a 20 minutos.");
     return;
   }
 
-  // Consultar tarefas
-  if (t.includes("minhas tarefas") || t.includes("o que tenho") || t.includes("meus lembretes")) {
-    mostrarTarefas();
+  if (/minhas tarefas|meus lembretes|o que tenho/.test(t)) {
+    listarTarefas();
     return;
   }
 
-  // Identificar uma nova tarefa
-  const pareceTarefa =
-    /\b(vou|preciso|tenho que|não posso esquecer|nao posso esquecer|lembrar|lembre|me lembra)\b/.test(t);
+  if (/obrigada|obrigado/.test(t)) {
+    responder("Por nada, mamãe! Estou sempre aqui. ❤️");
+    return;
+  }
+
+  const pareceTarefa = /\b(vou|preciso|tenho que|lembrar|lembre|me lembra|não posso esquecer|nao posso esquecer)\b/.test(t);
 
   if (pareceTarefa) {
-    let nome = texto
-      .replace(/^(eu\s+)?(vou|preciso|tenho que|não posso esquecer|nao posso esquecer|lembrar|lembre|me lembra)\s*/i, "")
-      .trim();
-
-    if (!nome) nome = texto;
-
     tarefaPendente = {
       tipo: "horario",
-      nome
+      nome: texto
     };
 
     responder("Claro, mamãe! Quando você quer que eu lembre você disso?");
     return;
   }
 
-  if (t.includes("obrigada") || t.includes("obrigado")) {
-    responder("Por nada, mamãe! Estou sempre aqui para ajudar. ❤️");
-    return;
-  }
-
-  responder("Entendi, mamãe. Se quiser guardar um lembrete, pode dizer, por exemplo: vou ao mercado comprar hambúrguer.");
+  responder("Estou ouvindo, mamãe! ❤️ Se quiser criar um lembrete, me conte o que precisa fazer.");
 }
 
-function enviarMensagem() {
-  const texto = campo.value.trim();
-  if (!texto) return;
-
-  campo.value = "";
-  processarMensagem(texto);
-}
-
-botaoEnviar.addEventListener("click", enviarMensagem);
-
-campo.addEventListener("keydown", evento => {
-  if (evento.key === "Enter") enviarMensagem();
-});
-
-document.querySelectorAll(".atalhos button").forEach(botao => {
-  botao.addEventListener("click", () => {
-    processarMensagem(botao.dataset.text);
-  });
-});
-
-// Reconhecimento de voz do navegador
+// Reconhecimento de voz
 const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 if (Reconhecimento) {
-  const reconhecimento = new Reconhecimento();
+  reconhecimento = new Reconhecimento();
   reconhecimento.lang = "pt-BR";
   reconhecimento.continuous = false;
   reconhecimento.interimResults = false;
 
-  botaoMic.addEventListener("click", () => {
-    try {
-      reconhecimento.start();
-      statusEl.textContent = "Estou ouvindo...";
-      botaoMic.textContent = "🔴";
-    } catch (erro) {
-      statusEl.textContent = "Tente tocar no microfone novamente";
-    }
-  });
-
   reconhecimento.onresult = evento => {
     const texto = evento.results[0][0].transcript;
-    statusEl.textContent = "Sua companheira de lembranças";
-    botaoMic.textContent = "🎙️";
-    processarMensagem(texto);
+    processar(texto);
   };
 
-  reconhecimento.onerror = () => {
-    statusEl.textContent = "Não consegui ouvir. Tente novamente.";
-    botaoMic.textContent = "🎙️";
+  reconhecimento.onerror = evento => {
+    if (evento.error !== "no-speech" && evento.error !== "aborted") {
+      responder("Não consegui ouvir, mamãe. Pode tentar novamente?");
+    }
   };
 
   reconhecimento.onend = () => {
-    statusEl.textContent = "Sua companheira de lembranças";
-    botaoMic.textContent = "🎙️";
+    ouvindo = false;
+    botaoVoz.classList.remove("ouvindo");
+    botaoVoz.querySelector("span").textContent = "🎙️";
+    instrucao.textContent = "SEGURE PARA FALAR";
+    dica.textContent = "Solte quando terminar de falar";
+    statusEl.textContent = "Estou aqui com você ❤️";
   };
 } else {
-  botaoMic.addEventListener("click", () => {
-    responder("O reconhecimento de voz não está disponível neste navegador. Você pode digitar sua mensagem.");
-  });
+  dica.textContent = "Voz não suportada neste navegador. Tente usar o Safari ou Chrome.";
 }
 
-// Pedir autorização para notificações
+function iniciarVoz(evento) {
+  if (evento.cancelable) evento.preventDefault();
+
+  if (!reconhecimento || ouvindo) return;
+
+  ouvindo = true;
+  botaoVoz.classList.add("ouvindo");
+  botaoVoz.querySelector("span").textContent = "🔴";
+  instrucao.textContent = "ESTOU OUVINDO...";
+  dica.textContent = "Fale naturalmente, mamãe";
+  statusEl.textContent = "Estou ouvindo você...";
+
+  try {
+    reconhecimento.start();
+  } catch (e) {
+    ouvindo = false;
+    statusEl.textContent = "Toque novamente para falar";
+  }
+}
+
+function finalizarVoz(evento) {
+  if (evento.cancelable) evento.preventDefault();
+
+  if (!ouvindo) return;
+
+  bip();
+  dica.textContent = "Preparando sua resposta...";
+
+  try {
+    reconhecimento.stop();
+  } catch (e) {}
+}
+
+botaoVoz.addEventListener("pointerdown", iniciarVoz);
+botaoVoz.addEventListener("pointerup", finalizarVoz);
+botaoVoz.addEventListener("pointercancel", finalizarVoz);
+botaoVoz.addEventListener("contextmenu", e => e.preventDefault());
+
+document.getElementById("verTarefas").addEventListener("click", listarTarefas);
+
+document.getElementById("voltarInicio").addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+// Notificações do navegador: dependem da permissão e do suporte do dispositivo.
 if ("Notification" in window && Notification.permission === "default") {
   Notification.requestPermission().catch(() => {});
 }
 
-// Limpar apenas as mensagens da tela
-document.getElementById("limpar").addEventListener("click", () => {
-  if (confirm("Deseja apagar as mensagens desta conversa?")) {
-    conversa.innerHTML = '<div class="data">Hoje</div>';
-    responder("Conversa limpa! Seus lembretes continuam guardados. ❤️");
+// Recuperar lembretes salvos
+tarefas.forEach(tarefa => {
+  if (!tarefa.concluida && !tarefa.avisada) {
+    if (tarefa.quando <= Date.now()) {
+      tarefa.avisada = true;
+      salvar();
+      responder(`Oiiiiiiii, mamãe! ❤️ Você tinha um lembrete: ${tarefa.nome}. Deu tudo certo?`);
+      tarefaPendente = { tipo: "confirmacao", id: tarefa.id };
+    } else {
+      programarAviso(tarefa);
+    }
   }
 });
 
-// Salvar mensagens e lembretes localmente
-restaurarAvisos();
-
-// Preparar funcionamento offline
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
-      statusEl.textContent = "Modo offline não foi ativado";
-    });
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
 }
